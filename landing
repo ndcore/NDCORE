@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>NDCORE – Links</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&display=swap');
+    :root {
+      --bg: #000;
+      --fg: #fff;
+      --muted: #bbb;
+      --radius: 20px;
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--fg);
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Inter, "Helvetica Neue", Arial;
+      display: grid;
+      place-items: center;
+    }
+    .wrap { width: 100%; max-width: 480px; padding: 32px 20px; }
+    header { text-align: center; margin-bottom: 28px; }
+    h1 {
+      font-size: clamp(28px, 4vw, 40px);
+      margin: 0 0 8px;
+      font-family: 'Orbitron', sans-serif;
+      letter-spacing: 0.05em;
+    }
+    .tagline { color: var(--muted); font-size: 14px; letter-spacing: 0.06em; text-transform: uppercase; }
+
+    .list { display: grid; gap: 16px; margin-top: 20px; }
+    .link-btn {
+      display: block;
+      padding: 16px;
+      text-align: center;
+      border: 1px solid rgba(255,255,255,0.14);
+      border-radius: var(--radius);
+      text-decoration: none;
+      color: var(--fg);
+      font-size: 18px;
+      font-weight: 600;
+      background: rgba(255,255,255,0.02);
+      transition: all .18s ease;
+    }
+    .link-btn:hover, .link-btn:focus-visible {
+      background: rgba(255,255,255,0.08);
+      border-color: rgba(255,255,255,0.3);
+      transform: translateY(-2px);
+      outline: none;
+    }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <header>
+      <h1>NDCORE</h1>
+      <div class="tagline">Stream my music</div>
+    </header>
+
+    <nav class="list">
+      <a class="link-btn" href="https://music.apple.com/us/artist/ndcore/1811359357" target="_blank" rel="noopener">Apple Music</a>
+      <a class="link-btn" href="https://open.spotify.com/artist/1bN7ekDimXu9LkrQwUmIsY?si=0T73-cJTQWuv7p5LYPRhlg" target="_blank" rel="noopener">Spotify</a>
+      <a class="link-btn" href="https://music.amazon.co.uk/artists/B0F6VRWYL5/ndcore" target="_blank" rel="noopener">Amazon Music</a>
+      <a class="link-btn" href="https://www.youtube.com/@NDCORE-01" target="_blank" rel="noopener">YouTube</a>
+    </nav>
+  </main>
+</body>
+</html>
