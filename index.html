@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="UTF-8" />
+<title>ND/CORE // LYRIC LAB</title>
+<!--
+README – ND/CORE LYRIC LAB
+Használat:
+- Szakaszok létrehozása és szerkesztése magyar és angol szöveggel párhuzamosan.
+- A tartalom automatikusan mentésre kerül, de a "Mentés most" gombbal bármikor manuálisan is menthető.
+- Exportálható TXT vagy JSON formátumba; JSON vissza is importálható.
+- Fordításhoz LibreTranslate kompatibilis API végpont és kulcs állítható a Beállításokban.
+- API nélkül is használható, ilyenkor a fordítási funkciók nem aktívak.
+-->
+<style>
+body{margin:0;font-family:Arial,sans-serif;color:#000;background:#fff;display:flex;flex-direction:column;min-height:100vh;}
+header,footer{background:#000;color:#fff;padding:10px;}
+#content{flex:1;display:flex;overflow:hidden;}
+#sidebar{width:200px;background:#f5f5f5;padding:10px;overflow-y:auto;display:flex;flex-direction:column;gap:5px;}
+#editor{flex:1;padding:10px;overflow-y:auto;display:flex;flex-direction:column;gap:10px;}
+.section-card{border:1px solid #000;padding:10px;display:flex;flex-direction:column;gap:10px;}
+.section-header{display:flex;justify-content:space-between;align-items:center;}
+.section-header input{font-weight:bold;max-width:60%;}
+.section-tools button{margin-left:5px;}
+.section-body{display:flex;gap:10px;}
+.section-body .col{flex:1;display:flex;flex-direction:column;}
+.section-body textarea{flex:1;resize:vertical;}
+.counter{font-size:12px;margin:4px 0;}
+button{background:#fff;color:#000;border:1px solid #000;padding:4px 8px;cursor:pointer;}
+button:focus,input:focus,textarea:focus{outline:2px solid #000;}
+.meta{display:flex;flex-wrap:wrap;gap:5px;margin-top:5px;}
+.meta label{font-size:12px;}
+.meta input,.meta textarea{margin-left:3px;}
+#settingsPanel{display:none;position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:#fff;border:2px solid #000;padding:10px;z-index:10;}
+#settingsPanel label{display:block;margin-bottom:5px;}
+@media(max-width:600px){#content{flex-direction:column;}#sidebar{width:100%;order:2;}#editor{order:1;} .section-body{flex-direction:column;}}
+</style>
+</head>
+<body>
+<header>
+  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:5px;">
+    <h1 style="margin:0;font-size:18px;">ND/CORE // LYRIC LAB</h1>
+    <div class="controls" style="display:flex;gap:5px;flex-wrap:wrap;">
+      <button id="langToggle">EN</button>
+      <button id="saveBtn">Mentés most</button>
+      <button id="exportTxtBtn">Export TXT</button>
+      <button id="exportJsonBtn">Export JSON</button>
+      <button id="importJsonBtn">Import JSON</button>
+      <button id="settingsBtn">Beállítások</button>
+      <button id="translateAllHuEn">Fordítás az egész dalra HU→EN</button>
+      <button id="translateAllEnHu">Fordítás az egész dalra EN→HU</button>
+    </div>
+  </div>
+  <div class="meta">
+    <label id="labelTitle">Cím: <input id="songTitle"/></label>
+    <label id="labelBpm">BPM: <input id="bpm" type="number"/></label>
+    <label id="labelKey">Hangnem: <input id="songKey"/></label>
+    <label id="labelSeed">Seed: <input id="seed"/></label>
+    <label id="labelNotes">Megjegyzés: <textarea id="notes" rows="1"></textarea></label>
+  </div>
+</header>
+<div id="content">
+  <div id="sidebar">
+    <button id="addSectionBtn">Új szakasz</button>
+    <button id="clearAllBtn">Mindent töröl</button>
+    <div id="sectionList" style="display:flex;flex-direction:column;gap:5px;"></div>
+    <input type="file" id="importJsonInput" accept="application/json" style="display:none;" />
+  </div>
+  <main id="editor"></main>
+</div>
+<footer style="display:flex;justify-content:space-between;">
+  <span id="status">Utolsó mentés: -</span>
+  <span id="apiStatus">API: offline</span>
+</footer>
+<div id="settingsPanel" role="dialog" aria-labelledby="settingsTitle">
+  <h2 id="settingsTitle" style="margin-top:0;">Beállítások</h2>
+  <label>API URL: <input id="apiUrl"/></label>
+  <label>API Key: <input id="apiKey"/></label>
+  <div style="display:flex;gap:5px;justify-content:flex-end;">
+    <button id="settingsSave">OK</button>
+    <button id="settingsClose">X</button>
+  </div>
+</div>
+<script>
+(function(){
+  const lsKey='lyricLabState';
+  let appState={metadata:{title:'',bpm:'',key:'',seed:'',notes:''},sections:[],settings:{apiUrl:'',apiKey:''},lang:'hu'};
+  let apiState='offline';
+  const uiText={
+    hu:{addSection:'Új szakasz',delete:'Törlés',duplicate:'Duplikálás',moveUp:'Fel',moveDown:'Le',translateHuEn:'Fordítás HU→EN',translateEnHu:'Fordítás EN→HU',title:'Cím',bpm:'BPM',key:'Hangnem',seed:'Seed',notes:'Megjegyzés',saveNow:'Mentés most',exportTxt:'Export TXT',exportJson:'Export JSON',importJson:'Import JSON',settings:'Beállítások',translateAllHuEn:'Fordítás az egész dalra HU→EN',translateAllEnHu:'Fordítás az egész dalra EN→HU',clearAll:'Mindent töröl',confirmClear:'Biztosan törlöd az összes szakaszt?',lastSaved:'Utolsó mentés',apiOffline:'API: offline',apiError:'API: hiba',apiOk:'API: kész'},
+    en:{addSection:'New Section',delete:'Delete',duplicate:'Duplicate',moveUp:'Up',moveDown:'Down',translateHuEn:'Translate HU→EN',translateEnHu:'Translate EN→HU',title:'Title',bpm:'BPM',key:'Key',seed:'Seed',notes:'Notes',saveNow:'Save Now',exportTxt:'Export TXT',exportJson:'Export JSON',importJson:'Import JSON',settings:'Settings',translateAllHuEn:'Translate Song HU→EN',translateAllEnHu:'Translate Song EN→HU',clearAll:'Clear All',confirmClear:'Are you sure to delete all sections?',lastSaved:'Last saved',apiOffline:'API: offline',apiError:'API: error',apiOk:'API: ok'}
+  };
+  function t(k){return uiText[appState.lang][k];}
+  function loadState(){try{const d=localStorage.getItem(lsKey);if(d)appState=JSON.parse(d);}catch(e){}renderAll();}
+  function saveState(){localStorage.setItem(lsKey,JSON.stringify(appState));document.getElementById('status').textContent=t('lastSaved')+': '+new Date().toLocaleTimeString();}
+  let saveTimer;function scheduleSave(){clearTimeout(saveTimer);saveTimer=setTimeout(saveState,500);} 
+  function renderAll(){renderTexts();renderMeta();renderSections();renderSidebar();updateApiStatus(apiState);} 
+  function renderTexts(){document.getElementById('addSectionBtn').textContent=t('addSection');document.getElementById('clearAllBtn').textContent=t('clearAll');document.getElementById('saveBtn').textContent=t('saveNow');document.getElementById('exportTxtBtn').textContent=t('exportTxt');document.getElementById('exportJsonBtn').textContent=t('exportJson');document.getElementById('importJsonBtn').textContent=t('importJson');document.getElementById('settingsBtn').textContent=t('settings');document.getElementById('translateAllHuEn').textContent=t('translateAllHuEn');document.getElementById('translateAllEnHu').textContent=t('translateAllEnHu');document.getElementById('labelTitle').childNodes[0].textContent=t('title')+': ';document.getElementById('labelBpm').childNodes[0].textContent=t('bpm')+': ';document.getElementById('labelKey').childNodes[0].textContent=t('key')+': ';document.getElementById('labelSeed').childNodes[0].textContent=t('seed')+': ';document.getElementById('labelNotes').childNodes[0].textContent=t('notes')+': ';document.getElementById('langToggle').textContent=appState.lang==='hu'?'EN':'HU';}
+  function renderMeta(){document.getElementById('songTitle').value=appState.metadata.title||'';document.getElementById('bpm').value=appState.metadata.bpm||'';document.getElementById('songKey').value=appState.metadata.key||'';document.getElementById('seed').value=appState.metadata.seed||'';document.getElementById('notes').value=appState.metadata.notes||'';}
+  function renderSidebar(){const list=document.getElementById('sectionList');list.innerHTML='';appState.sections.forEach(sec=>{const b=document.createElement('button');b.textContent=sec.name||'Section';b.onclick=()=>document.getElementById(sec.id).scrollIntoView();list.appendChild(b);});}
+  function renderSections(){const editor=document.getElementById('editor');editor.innerHTML='';appState.sections.forEach((sec,idx)=>{const card=document.createElement('div');card.className='section-card';card.id=sec.id;const header=document.createElement('div');header.className='section-header';const title=document.createElement('input');title.value=sec.name;title.className='section-title';title.oninput=e=>{sec.name=e.target.value;renderSidebar();scheduleSave();};header.appendChild(title);const tools=document.createElement('div');tools.className='section-tools';tools.appendChild(createButton('moveUp',()=>{if(idx>0){[appState.sections[idx-1],appState.sections[idx]]=[appState.sections[idx],appState.sections[idx-1]];renderSections();renderSidebar();scheduleSave();}}));tools.appendChild(createButton('moveDown',()=>{if(idx<appState.sections.length-1){[appState.sections[idx+1],appState.sections[idx]]=[appState.sections[idx],appState.sections[idx+1]];renderSections();renderSidebar();scheduleSave();}}));tools.appendChild(createButton('duplicate',()=>{const copy=JSON.parse(JSON.stringify(sec));copy.id=uid();appState.sections.splice(idx+1,0,copy);renderSections();renderSidebar();scheduleSave();}));tools.appendChild(createButton('delete',()=>{appState.sections.splice(idx,1);renderSections();renderSidebar();scheduleSave();}));header.appendChild(tools);card.appendChild(header);const body=document.createElement('div');body.className='section-body';const colHu=document.createElement('div');colHu.className='col';const taHu=document.createElement('textarea');taHu.value=sec.hu||'';taHu.oninput=e=>{sec.hu=e.target.value;updateCounters(colHu,sec.hu);scheduleSave();};colHu.appendChild(taHu);const cntHu=document.createElement('div');cntHu.className='counter';colHu.appendChild(cntHu);updateCounters(colHu,sec.hu||'');colHu.appendChild(createButton('translateHuEn',()=>translateSection(sec,'hu','en')));body.appendChild(colHu);const colEn=document.createElement('div');colEn.className='col';const taEn=document.createElement('textarea');taEn.value=sec.en||'';taEn.oninput=e=>{sec.en=e.target.value;updateCounters(colEn,sec.en);scheduleSave();};colEn.appendChild(taEn);const cntEn=document.createElement('div');cntEn.className='counter';colEn.appendChild(cntEn);updateCounters(colEn,sec.en||'');colEn.appendChild(createButton('translateEnHu',()=>translateSection(sec,'en','hu')));body.appendChild(colEn);card.appendChild(body);editor.appendChild(card);});}
+  function createButton(key,handler){const b=document.createElement('button');b.textContent=t(key);b.onclick=handler;return b;}
+  function updateCounters(container,text){const words=text.trim()?text.trim().split(/\s+/).length:0;const chars=text.length;container.querySelector('.counter').textContent=words+' w / '+chars+' ch';}
+  function addSection(name='Verse'){appState.sections.push({id:uid(),name,hu:'',en:''});renderSections();renderSidebar();scheduleSave();}
+  function uid(){return'sec-'+Math.random().toString(36).slice(2,9);}
+  async function translateSection(sec,from,to){const text=sec[from];const tr=await translate(text,from,to);if(tr!==null){sec[to]=tr;renderSections();scheduleSave();}}
+  async function translateAll(from,to){for(const sec of appState.sections){const tr=await translate(sec[from],from,to);if(tr!==null)sec[to]=tr;}renderSections();scheduleSave();}
+  async function translate(text,from,to){const{apiUrl,apiKey}=appState.settings;if(!apiUrl){updateApiStatus('offline');return null;}try{const res=await fetch(apiUrl,{method:'POST',headers:{'Content-Type':'application/json',...(apiKey?{'Authorization':'Bearer '+apiKey}:{})},body:JSON.stringify({q:text,source:from,target:to,format:'text'})});if(!res.ok)throw new Error('net');const data=await res.json();const out=data.translatedText||data.translation||'';updateApiStatus('ok');return out;}catch(e){updateApiStatus('error');return null;}}
+  function updateApiStatus(state){apiState=state;const el=document.getElementById('apiStatus');if(state==='ok')el.textContent=t('apiOk');else if(state==='error')el.textContent=t('apiError');else el.textContent=t('apiOffline');}
+  function exportTxt(){let txt=`Title: ${appState.metadata.title}\nBPM: ${appState.metadata.bpm}\nKey: ${appState.metadata.key}\nSeed: ${appState.metadata.seed}\nNotes: ${appState.metadata.notes}\n\n`;appState.sections.forEach(sec=>{txt+=`[${sec.name}]\nHU:\n${sec.hu}\n\nEN:\n${sec.en}\n\n`;});downloadFile(txt,(appState.metadata.title||'song')+'.txt','text/plain');}
+  function exportJson(){const data={...appState,timestamp:Date.now()};downloadFile(JSON.stringify(data,null,2),(appState.metadata.title||'song')+'.json','application/json');}
+  function downloadFile(content,filename,type){const blob=new Blob([content],{type});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=filename;a.click();}
+  function importJson(file){const r=new FileReader();r.onload=e=>{try{const d=JSON.parse(e.target.result);if(d.sections&&Array.isArray(d.sections)){appState=d;renderAll();scheduleSave();}else alert('Invalid JSON');}catch(err){alert('Invalid JSON');}};r.readAsText(file);} 
+  function openSettings(){document.getElementById('settingsPanel').style.display='block';document.getElementById('apiUrl').value=appState.settings.apiUrl||'';document.getElementById('apiKey').value=appState.settings.apiKey||'';}
+  function closeSettings(){document.getElementById('settingsPanel').style.display='none';}
+  function saveSettings(){appState.settings.apiUrl=document.getElementById('apiUrl').value.trim();appState.settings.apiKey=document.getElementById('apiKey').value.trim();scheduleSave();closeSettings();}
+  function toggleLang(){appState.lang=appState.lang==='hu'?'en':'hu';document.documentElement.lang=appState.lang;renderAll();}
+  document.getElementById('addSectionBtn').onclick=()=>addSection();
+  document.getElementById('saveBtn').onclick=saveState;
+  document.getElementById('exportTxtBtn').onclick=exportTxt;
+  document.getElementById('exportJsonBtn').onclick=exportJson;
+  document.getElementById('importJsonBtn').onclick=()=>document.getElementById('importJsonInput').click();
+  document.getElementById('importJsonInput').addEventListener('change',e=>{if(e.target.files[0])importJson(e.target.files[0]);});
+  document.getElementById('settingsBtn').onclick=openSettings;
+  document.getElementById('settingsClose').onclick=closeSettings;
+  document.getElementById('settingsSave').onclick=saveSettings;
+  document.getElementById('langToggle').onclick=toggleLang;
+  document.getElementById('translateAllHuEn').onclick=()=>translateAll('hu','en');
+  document.getElementById('translateAllEnHu').onclick=()=>translateAll('en','hu');
+  document.getElementById('clearAllBtn').onclick=()=>{if(confirm(t('confirmClear'))){appState.sections=[];renderSections();renderSidebar();scheduleSave();}};
+  document.getElementById('songTitle').oninput=e=>{appState.metadata.title=e.target.value;scheduleSave();};
+  document.getElementById('bpm').oninput=e=>{appState.metadata.bpm=e.target.value;scheduleSave();};
+  document.getElementById('songKey').oninput=e=>{appState.metadata.key=e.target.value;scheduleSave();};
+  document.getElementById('seed').oninput=e=>{appState.metadata.seed=e.target.value;scheduleSave();};
+  document.getElementById('notes').oninput=e=>{appState.metadata.notes=e.target.value;scheduleSave();};
+  loadState();
+})();
+</script>
+</body>
+</html>
