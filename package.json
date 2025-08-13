@@ -1,0 +1,8 @@
+{
+  "name": "ndcore-lyric-lab",
+  "version": "1.0.0",
+  "description": "Browser-based lyric editor with local storage and translation support",
+  "scripts": {
+    "test": "echo 'No tests specified'"
+  }
+}
